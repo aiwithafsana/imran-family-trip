@@ -1,0 +1,796 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>SF Day — In-Laws Edition</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #FFF8F3;
+    --card: #ffffff;
+    --red: #B91C1C;
+    --red-deep: #7F1414;
+    --red-soft: #FEE2E2;
+    --ink: #1A1A1A;
+    --ink-soft: #4A4A4A;
+    --ink-dim: #8A8A8A;
+    --line: rgba(0,0,0,0.08);
+    --tip: #047857;
+    --warn: #B45309;
+    --menu: #B91C1C;
+    --do: #1E40AF;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; overflow: hidden; background: var(--bg); color: var(--ink); font-family: 'Inter', sans-serif; -webkit-font-smoothing: antialiased; }
+
+  .header {
+    position: fixed; top: 0; left: 0; right: 0;
+    padding: 14px 16px 14px;
+    background: linear-gradient(180deg, rgba(255,248,243,0.95), rgba(255,248,243,0));
+    z-index: 50;
+    display: flex; align-items: center; gap: 12px;
+    backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+  }
+  .back-btn {
+    width: 38px; height: 38px;
+    border-radius: 50%;
+    border: 1px solid var(--line);
+    background: var(--card);
+    color: var(--red);
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer;
+    text-decoration: none;
+    flex-shrink: 0;
+    transition: all 0.2s ease;
+    box-shadow: 0 2px 8px rgba(185,28,28,0.08);
+  }
+  .back-btn:active { transform: scale(0.94); }
+  .back-btn svg { width: 16px; height: 16px; }
+  .header-title { font-family: 'Fraunces', serif; font-size: 16px; font-weight: 500; letter-spacing: -0.01em; flex: 1; }
+  .header-title em { font-style: italic; color: var(--red); font-weight: 400; }
+  .header-meta { font-size: 11px; color: var(--red); letter-spacing: 0.1em; text-transform: uppercase; font-weight: 600; }
+
+  .progress { position: fixed; top: 58px; left: 16px; right: 16px; display: flex; gap: 3px; z-index: 49; }
+  .progress-bar { flex: 1; height: 2.5px; background: rgba(185,28,28,0.15); border-radius: 2px; overflow: hidden; }
+  .progress-bar-fill { height: 100%; background: var(--red); width: 0; transition: width 0.4s ease; }
+  .progress-bar.done .progress-bar-fill, .progress-bar.active .progress-bar-fill { width: 100%; }
+
+  .stage { width: 100vw; height: 100vh; position: relative; overflow: hidden; background: var(--bg); }
+  .track { display: flex; width: 100%; height: 100%; transition: transform 0.5s cubic-bezier(0.32, 0.72, 0, 1); will-change: transform; }
+  .slide { flex: 0 0 100%; height: 100vh; position: relative; overflow: hidden; padding: 90px 18px 100px; display: flex; flex-direction: column; }
+
+  .card {
+    flex: 1; background: var(--card); border-radius: 24px; overflow: hidden;
+    position: relative; display: flex; flex-direction: column;
+    box-shadow: 0 1px 0 rgba(0,0,0,0.04), 0 8px 24px rgba(185,28,28,0.08), 0 24px 48px rgba(0,0,0,0.06);
+    border: 1px solid var(--line);
+  }
+  .card-image { position: relative; width: 100%; height: 46%; overflow: hidden; background: var(--red-soft); }
+  .card-image::before {
+    content: ""; position: absolute; inset: 0;
+    background: var(--fallback-bg, linear-gradient(135deg, var(--red-deep), var(--red)));
+    z-index: 0;
+  }
+  .card-image img {
+    position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover;
+    z-index: 1; transform: scale(1.05); transition: transform 4s ease, opacity 0.4s ease; opacity: 0;
+  }
+  .card-image img.loaded { opacity: 1; }
+  .slide.active .card-image img.loaded { transform: scale(1); }
+  .card-image::after {
+    content: ""; position: absolute; inset: 0;
+    background: linear-gradient(180deg, rgba(0,0,0,0) 60%, rgba(0,0,0,0.25) 100%);
+    z-index: 2; pointer-events: none;
+  }
+  .card-image-fallback {
+    position: absolute; inset: 0; z-index: 1;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    color: rgba(255,255,255,0.95); padding: 30px;
+    text-align: center;
+  }
+  .card-image-fallback .emoji { font-size: 56px; margin-bottom: 12px; }
+  .card-image-fallback .text {
+    font-family: 'Fraunces', serif; font-style: italic; font-size: 22px;
+    line-height: 1.1; letter-spacing: -0.01em;
+  }
+
+  .step-badge {
+    position: absolute; top: 14px; left: 14px; z-index: 3;
+    display: flex; align-items: center; gap: 8px;
+    background: var(--card); padding: 6px 12px 6px 6px;
+    border-radius: 100px; font-size: 11.5px; font-weight: 600;
+    color: var(--ink); box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+  }
+  .step-badge .num {
+    width: 22px; height: 22px; background: var(--red); color: #fff; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700;
+  }
+  .step-badge .time { color: var(--red); font-weight: 700; letter-spacing: 0.04em; }
+
+  .card-body { flex: 1; padding: 18px 22px 18px; display: flex; flex-direction: column; overflow: hidden; }
+  .card-title { font-family: 'Fraunces', serif; font-size: 28px; line-height: 1.0; letter-spacing: -0.025em; font-weight: 500; color: var(--ink); margin-bottom: 6px; }
+  .card-title .ital { font-style: italic; color: var(--red); font-weight: 400; }
+  .card-sub { font-size: 14px; color: var(--ink-soft); line-height: 1.45; margin-bottom: 12px; }
+  .card-meta { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; font-size: 11.5px; color: var(--ink-dim); padding-bottom: 12px; border-bottom: 1px solid var(--line); }
+  .card-meta-item { display: flex; align-items: center; gap: 5px; }
+  .card-meta-item svg { width: 12px; height: 12px; opacity: 0.6; }
+
+  .actions { display: flex; gap: 6px; flex-wrap: wrap; margin-top: auto; }
+  .chip {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 9px 12px; border-radius: 100px;
+    font-size: 12.5px; font-weight: 600; border: 1px solid;
+    cursor: pointer; background: transparent; font-family: 'Inter', sans-serif;
+    text-decoration: none; transition: all 0.15s ease;
+  }
+  .chip:active { transform: scale(0.95); }
+  .chip svg { width: 13px; height: 13px; }
+  .chip-emoji { font-size: 13px; line-height: 1; }
+  .chip.tip { color: var(--tip); border-color: rgba(4,120,87,0.3); background: rgba(4,120,87,0.05); }
+  .chip.warn { color: var(--warn); border-color: rgba(180,83,9,0.3); background: rgba(180,83,9,0.06); }
+  .chip.menu { color: var(--red); border-color: rgba(185,28,28,0.3); background: rgba(185,28,28,0.05); }
+  .chip.do { color: var(--do); border-color: rgba(30,64,175,0.3); background: rgba(30,64,175,0.05); }
+  .chip.maps { color: #fff; background: var(--ink); border-color: var(--ink); font-weight: 700; }
+
+  .nav {
+    position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); z-index: 50;
+    display: flex; align-items: center; gap: 12px;
+    background: var(--card); padding: 8px 10px; border-radius: 100px;
+    box-shadow: 0 8px 24px rgba(185,28,28,0.15), 0 2px 6px rgba(0,0,0,0.05);
+    border: 1px solid var(--line);
+  }
+  .nav-btn {
+    width: 38px; height: 38px; border-radius: 50%; border: none;
+    background: var(--red); color: #fff; cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .nav-btn:disabled { background: var(--red-soft); color: rgba(185,28,28,0.4); cursor: not-allowed; }
+  .nav-btn svg { width: 16px; height: 16px; }
+  .dots { display: flex; gap: 5px; padding: 0 4px; }
+  .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--red-soft); transition: all 0.3s ease; }
+  .dot.active { background: var(--red); width: 18px; border-radius: 4px; }
+
+  .modal-backdrop { position: fixed; inset: 0; background: rgba(26,26,26,0.55); z-index: 100; opacity: 0; pointer-events: none; transition: opacity 0.3s ease; }
+  .modal-backdrop.show { opacity: 1; pointer-events: auto; }
+  .modal {
+    position: fixed; left: 0; right: 0; bottom: 0;
+    background: var(--card); border-radius: 28px 28px 0 0;
+    z-index: 101; transform: translateY(100%);
+    transition: transform 0.4s cubic-bezier(0.32, 0.72, 0, 1);
+    max-height: 80vh; overflow-y: auto;
+    padding: 12px 24px 40px;
+    box-shadow: 0 -8px 32px rgba(0,0,0,0.15);
+  }
+  .modal.show { transform: translateY(0); }
+  .modal-handle { width: 44px; height: 4px; background: rgba(0,0,0,0.18); border-radius: 2px; margin: 0 auto 20px; }
+  .modal-header { display: flex; align-items: center; gap: 12px; margin-bottom: 18px; padding-bottom: 16px; border-bottom: 1px solid var(--line); }
+  .modal-icon { width: 46px; height: 46px; border-radius: 14px; display: flex; align-items: center; justify-content: center; font-size: 22px; }
+  .modal-icon.tip { background: rgba(4,120,87,0.12); }
+  .modal-icon.warn { background: rgba(180,83,9,0.12); }
+  .modal-icon.menu { background: rgba(185,28,28,0.1); }
+  .modal-icon.do { background: rgba(30,64,175,0.1); }
+  .modal-title-block { flex: 1; }
+  .modal-eyebrow { font-size: 10px; letter-spacing: 0.15em; text-transform: uppercase; color: var(--ink-dim); margin-bottom: 3px; font-weight: 600; }
+  .modal-title { font-family: 'Fraunces', serif; font-size: 22px; font-weight: 500; letter-spacing: -0.01em; }
+  .close-btn { width: 32px; height: 32px; border-radius: 50%; background: rgba(0,0,0,0.06); border: none; color: var(--ink); cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: 16px; }
+  .modal-content { font-size: 14.5px; line-height: 1.55; color: var(--ink-soft); }
+  .modal-content ul { list-style: none; padding: 0; }
+  .modal-content li { padding: 14px 0; border-bottom: 1px solid var(--line); display: flex; gap: 12px; align-items: flex-start; }
+  .modal-content li:last-child { border-bottom: none; }
+  .modal-content li::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--red); flex-shrink: 0; margin-top: 8px; }
+  .modal-content li.menu-item { display: block; padding: 14px 0; }
+  .modal-content li.menu-item::before { display: none; }
+  .menu-item-name { font-weight: 500; color: var(--ink); font-size: 15.5px; margin-bottom: 4px; font-family: 'Fraunces', serif; font-style: italic; }
+  .menu-item-desc { font-size: 13.5px; color: var(--ink-dim); line-height: 1.5; }
+
+  /* Cover */
+  .cover {
+    position: relative; flex: 1;
+    background: linear-gradient(135deg, #FFFFFF 0%, #FFEBEB 100%);
+    border-radius: 24px; overflow: hidden;
+    box-shadow: 0 8px 24px rgba(185,28,28,0.08), 0 24px 48px rgba(0,0,0,0.06);
+    border: 1px solid var(--line);
+    display: flex; flex-direction: column; justify-content: space-between; padding: 36px 28px;
+  }
+  .cover-decoration { position: absolute; top: -40px; right: -40px; width: 220px; height: 220px; background: var(--red); border-radius: 50%; opacity: 0.08; }
+  .cover-decoration-2 { position: absolute; bottom: -60px; left: -60px; width: 180px; height: 180px; background: var(--red); border-radius: 50%; opacity: 0.06; }
+  .cover-eyebrow { font-size: 11px; letter-spacing: 0.3em; text-transform: uppercase; color: var(--red); margin-bottom: 18px; font-weight: 600; display: flex; align-items: center; gap: 10px; position: relative; z-index: 2; }
+  .cover-eyebrow::before { content: ""; width: 20px; height: 1px; background: var(--red); }
+  .cover-title { font-family: 'Fraunces', serif; font-size: 56px; line-height: 0.95; letter-spacing: -0.03em; font-weight: 400; position: relative; z-index: 2; }
+  .cover-title .ital { font-style: italic; color: var(--red); }
+  .cover-middle { position: relative; z-index: 2; font-family: 'Fraunces', serif; font-style: italic; font-size: 17px; color: var(--ink-soft); line-height: 1.4; margin: 18px 0; }
+  .cover-stats { position: relative; z-index: 2; display: flex; gap: 20px; padding-top: 18px; border-top: 1px solid rgba(185,28,28,0.15); margin-bottom: 18px; }
+  .cover-stat .label { font-size: 9.5px; letter-spacing: 0.15em; text-transform: uppercase; color: var(--ink-dim); margin-bottom: 4px; font-weight: 600; }
+  .cover-stat .value { font-family: 'Fraunces', serif; font-size: 22px; font-weight: 500; }
+  .cover-stat .value .red { color: var(--red); }
+  .cover-cta { position: relative; z-index: 2; display: inline-flex; align-items: center; gap: 8px; background: var(--red); color: #fff; padding: 14px 22px; border-radius: 100px; font-weight: 600; font-size: 14px; align-self: flex-start; border: none; cursor: pointer; box-shadow: 0 6px 16px rgba(185,28,28,0.3); }
+  .cover-cta svg { width: 16px; height: 16px; }
+
+  /* Outro */
+  .outro { position: relative; flex: 1; background: var(--red); color: #fff; border-radius: 24px; overflow: hidden; box-shadow: 0 8px 24px rgba(185,28,28,0.25); display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; padding: 40px 32px; }
+  .outro::before { content: ""; position: absolute; top: -100px; right: -100px; width: 300px; height: 300px; background: rgba(255,255,255,0.06); border-radius: 50%; }
+  .outro::after { content: ""; position: absolute; bottom: -80px; left: -80px; width: 220px; height: 220px; background: rgba(255,255,255,0.05); border-radius: 50%; }
+  .outro-mark { font-family: 'Fraunces', serif; font-style: italic; font-size: 56px; margin-bottom: 14px; position: relative; z-index: 2; opacity: 0.9; }
+  .outro-title { font-family: 'Fraunces', serif; font-size: 38px; line-height: 1.0; letter-spacing: -0.025em; margin-bottom: 18px; position: relative; z-index: 2; font-weight: 400; }
+  .outro-title .ital { font-style: italic; }
+  .outro-sub { font-family: 'Fraunces', serif; font-style: italic; font-size: 17px; line-height: 1.4; max-width: 280px; opacity: 0.9; position: relative; z-index: 2; }
+
+  @media (min-width: 600px) {
+    body { background: #F5EBE0; display: flex; align-items: center; justify-content: center; }
+    .stage { max-width: 430px; max-height: 920px; height: 100vh; box-shadow: 0 20px 60px rgba(0,0,0,0.15); }
+    .header, .progress { max-width: 430px; left: 50%; transform: translateX(-50%); right: auto; width: 100%; }
+    .progress { width: calc(430px - 32px); }
+  }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <a href="index.html" class="back-btn" aria-label="Back to trip overview">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+  </a>
+  <div class="header-title"><em>A Day in</em> San Francisco</div>
+  <div class="header-meta" id="counter">1 / 12</div>
+</div>
+
+<div class="progress" id="progress"></div>
+
+<div class="stage">
+  <div class="track" id="track"></div>
+</div>
+
+<div class="nav">
+  <button class="nav-btn" id="prevBtn" aria-label="Previous">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+  </button>
+  <div class="dots" id="dots"></div>
+  <button class="nav-btn" id="nextBtn" aria-label="Next">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+  </button>
+</div>
+
+<div class="modal-backdrop" id="modalBackdrop"></div>
+<div class="modal" id="modal">
+  <div class="modal-handle"></div>
+  <div class="modal-header">
+    <div class="modal-icon" id="modalIcon"></div>
+    <div class="modal-title-block">
+      <div class="modal-eyebrow" id="modalEyebrow"></div>
+      <div class="modal-title" id="modalTitle"></div>
+    </div>
+    <button class="close-btn" id="closeModal">✕</button>
+  </div>
+  <div class="modal-content" id="modalContent"></div>
+</div>
+
+<script>
+const stops = [
+  { type: 'cover',
+    eyebrow: 'For the in-laws · Sunday in SF',
+    titleHtml: 'A Day in<br/><span class="ital">San Francisco</span>',
+    middle: 'Eleven stops from a halal breakfast in Hayward to a Pakistani dinner on 16th Street.',
+    stats: [
+      { label: 'Stops', value: '11' },
+      { label: 'Start', value: '<span class="red">11 AM</span>' },
+      { label: 'End', value: '~9 PM' }
+    ]
+  },
+  { step: 1, time: '11:00 AM',
+    titleHtml: 'Hotel <span class="ital">Checkout</span>',
+    sub: 'Pack the car, hit the road. Head south on the 880 toward Hayward.',
+    emoji: '🧳', fallback: 'Pack up & roll out',
+    bgColor: 'linear-gradient(135deg, #7F1414, #B91C1C)',
+    meta: [{ icon: 'clock', text: '11:00 AM' }, { icon: 'car', text: 'I-880 South' }],
+    tips: [
+      'Fill the gas tank before leaving — gas in SF is pricier',
+      'Confirm late checkout if needed (call hotel by 10:30 AM)',
+      'Empty the mini-fridge, double check chargers and passports'
+    ]
+  },
+  { step: 2, time: '11:50 AM',
+    titleHtml: 'Khan <span class="ital">Karahi</span>',
+    sub: 'Breakfast/brunch. Halal Pakistani — Peshawari karahi country.',
+    emoji: '🥘', fallback: 'Peshawari karahi & chai',
+    bgColor: 'linear-gradient(135deg, #B91C1C, #DC2626)',
+    address: '22872 Main St, Hayward, CA',
+    mapsName: 'Khan Karahi Kabobs Hayward',
+    lat: 37.6701395, lng: -122.0799532,
+    meta: [{ icon: 'clock', text: '~1 hour' }, { icon: 'star', text: '4.2 · Halal' }],
+    tips: [
+      'Order Peshawari namak karahi 1 HOUR ahead — it cooks fresh and takes time',
+      'Phone: (510) 274-5556 — call before you leave the hotel',
+      'Sit in the open-air section if weather is nice, heaters available'
+    ],
+    warnings: [
+      'Namkeen karahi takes ~1 hour to cook fresh — call ahead or wait',
+      'Decor is humble — come for the food, not the ambiance',
+      'Cash or card both fine, cash is faster'
+    ],
+    menu: [
+      { name: 'Peshawari Goat Namak', desc: 'The signature. Slow-cooked, salt-forward, authentic to Peshawar. CALL AHEAD.' },
+      { name: 'Peshawari Chicken Namak', desc: 'Lighter take on the namak karahi — same depth, faster cook' },
+      { name: 'Chicken Boti Tikka', desc: 'Tender marinated chunks, charcoal-grilled, smoky' },
+      { name: 'Seekh Kabob Karahi', desc: 'Spiced minced beef kebabs in karahi sauce — rich and bold' },
+      { name: 'Achari Gosht', desc: 'Goat in pickled spice gravy — tangy, complex, very Pakistani-grandma' }
+    ],
+    todos: [
+      'Order the biggest karahi for the table to share',
+      'Finish with chai and gulab jamun',
+      'Take a group photo before you leave'
+    ]
+  },
+  { step: 3, time: '1:35 PM',
+    titleHtml: "Fisherman's <span class=\"ital\">Wharf</span>",
+    sub: 'Salt air, sourdough bowls, sea breeze. The classic SF welcome.',
+    emoji: '🦀', fallback: 'Sourdough & sea air',
+    bgColor: 'linear-gradient(135deg, #991B1B, #B91C1C)',
+    address: "Fisherman's Wharf, San Francisco",
+    mapsName: "Fisherman's Wharf San Francisco",
+    lat: 37.8085771, lng: -122.4125282,
+    meta: [{ icon: 'clock', text: '~1 hour' }, { icon: 'walk', text: 'Flat boardwalk' }],
+    tips: [
+      'Park at the Wharf Garage (350 Beach St) — validated with Boudin purchase',
+      'Boudin Bakery clam chowder bowl is the move — seafood = halal-safe',
+      'Watch the bakers shape sourdough into crab and bear shapes through the window'
+    ],
+    warnings: [
+      'Pier-side parking meters are aggressive — $8-12/hr',
+      'Tourist trap restaurants overcharge — stick to Boudin',
+      'Wind off the bay is COLD even on sunny days — bring a layer'
+    ],
+    menu: [
+      { name: 'Clam Chowder Sourdough Bowl', desc: 'The SF classic at Boudin. Creamy chowder in a hollowed sourdough loaf. Seafood = halal-friendly.' },
+      { name: 'Boudin Sourdough Loaf to Go', desc: 'They bake fresh all day — grab one for the road' },
+      { name: 'Dungeness Crab Cocktail', desc: 'If in season (Nov–June). Pure SF.' }
+    ],
+    todos: [
+      "Walk the boardwalk from Pier 39 toward Hyde St Pier",
+      "Watch the sourdough shaping at Boudin's window",
+      'Snap a photo with the Wharf sign'
+    ]
+  },
+  { step: 4, time: '2:40 PM',
+    titleHtml: 'Pier <span class="ital">39</span>',
+    sub: 'Sea lions barking, donuts sizzling, souvenirs everywhere.',
+    emoji: '🍩', fallback: 'Sea lions & mini donuts',
+    bgColor: 'linear-gradient(135deg, #A0001E, #C8102E)',
+    address: 'The Embarcadero, San Francisco',
+    mapsName: 'Pier 39 San Francisco',
+    lat: 37.808673, lng: -122.409821,
+    meta: [{ icon: 'clock', text: '~1 hour' }, { icon: 'walk', text: 'Flat, benches' }],
+    tips: [
+      'Sea lions hang out on K-Dock — far end of the pier, free to watch',
+      "Trish's Mini Donuts: order them HOT, fresh from the fryer — not bagged",
+      'For SF merch: Pier 39 Marketplace has classic stuff — skip overpriced entrance shops'
+    ],
+    warnings: [
+      'Pier 39 garage parking is $12-15/hr',
+      'Crowded — keep bags zipped, watch for pickpockets',
+      'Sea lions are LOUD — fun, but warn anyone with sensitive ears'
+    ],
+    menu: [
+      { name: "Trish's Mini Donuts", desc: 'Hot, sugary, yeast donuts — get a dozen to share. Smell pulls you in from 50ft away' },
+      { name: 'Biscoff Latte', desc: 'Cookie butter syrup in espresso — sweet SF Insta-classic' },
+      { name: "Lappert's Ice Cream", desc: 'Hawaiian-style ice cream, multiple flavors — gets a line for a reason' }
+    ],
+    todos: [
+      'See the sea lions on K-Dock',
+      "Grab Trish's mini donuts (HOT only, never bagged)",
+      'Pick up classic SF merch — magnets, shirts, postcards',
+      'Walk to the very end for the Alcatraz view'
+    ]
+  },
+  { step: 5, time: '3:55 PM',
+    titleHtml: 'Crissy <span class="ital">Field</span>',
+    sub: "Wide-open lawn under the Golden Gate. Locals' favorite walk.",
+    emoji: '🌉', fallback: 'Walk under the bridge',
+    bgColor: 'linear-gradient(135deg, #C8102E, #DC2626)',
+    address: 'Crissy Field, San Francisco',
+    mapsName: 'Crissy Field San Francisco',
+    lat: 37.8040257, lng: -122.4650165,
+    meta: [{ icon: 'clock', text: '~45 min' }, { icon: 'walk', text: 'Flat · stroller OK' }],
+    tips: [
+      'Park at the East Beach lot — free, closest to the bridge',
+      'The paved Promenade is flat — perfect easy walk for the in-laws',
+      'Best Golden Gate photo angle: eastern end near Torpedo Wharf'
+    ],
+    warnings: [
+      'Wind is real — heavier jacket than you think',
+      'Restrooms have lines on weekends (10-15 min)',
+      'Dogs run off-leash on the beach — heads up if anyone is nervous'
+    ],
+    todos: [
+      'Walk the Promenade toward Torpedo Wharf',
+      'Touch the water at East Beach',
+      'Watch kiteboarders near Fort Point on windy days'
+    ]
+  },
+  { step: 6, time: '4:40 PM',
+    titleHtml: 'Palace of <span class="ital">Fine Arts</span>',
+    sub: 'Roman rotunda, swans on the lagoon, golden hour magic.',
+    emoji: '🏛️', fallback: 'The rotunda at golden hour',
+    bgColor: 'linear-gradient(135deg, #B91C1C, #991B1B)',
+    address: '3301 Lyon St, San Francisco',
+    mapsName: 'Palace of Fine Arts San Francisco',
+    lat: 37.8029308, lng: -122.4484231,
+    meta: [{ icon: 'clock', text: '~30 min' }, { icon: 'walk', text: 'Wheelchair-friendly' }],
+    tips: [
+      'Free street parking on Baker St or Bay St (read signs carefully)',
+      'Golden hour (~30 min before sunset) makes columns glow',
+      'Walk the lagoon loop — 10 min, easy and beautiful'
+    ],
+    warnings: [
+      "Geese and swans on the lagoon can be aggressive — don't feed them",
+      'Wedding photo shoots take over on weekends — be patient for clear shots'
+    ],
+    todos: [
+      'Walk under the rotunda for the dramatic shot',
+      'Lagoon loop walk — flat, peaceful',
+      'Group photo on the steps'
+    ]
+  },
+  { step: 7, time: '5:25 PM',
+    titleHtml: 'Golden Gate <span class="ital">Bridge</span>',
+    sub: 'Drive across to Marin, walk to Battery Spencer for THE view.',
+    emoji: '🌅', fallback: 'Battery Spencer view',
+    bgColor: 'linear-gradient(135deg, #7F1414, #A0001E)',
+    address: 'Battery Spencer, Sausalito',
+    mapsName: 'Battery Spencer Sausalito',
+    lat: 37.827761, lng: -122.4816692,
+    meta: [{ icon: 'clock', text: '~30 min' }, { icon: 'car', text: 'Drive + walk' }],
+    tips: [
+      'Take Alexander Ave exit RIGHT AFTER the bridge, then Conzelman Rd up',
+      'Battery Spencer parking is small — arrive before 5:30 PM',
+      'Bridge toll is southbound only ($9.75) — Marin side is free to enter',
+      'Best photo: walk 50 yards up the bunker for the iconic shot'
+    ],
+    warnings: [
+      'ALWAYS windy at Battery Spencer — heaviest jacket of the day',
+      'No restrooms — go before you cross the bridge',
+      'Fog can roll in fast — if visibility drops, head to Twin Peaks instead'
+    ],
+    todos: [
+      'Walk past the parking lot to the upper bunker',
+      'Frame the bridge with the SF skyline behind',
+      'Quick stop, then back across the bridge'
+    ]
+  },
+  { step: 8, time: '6:20 PM',
+    titleHtml: 'Twin <span class="ital">Peaks</span>',
+    sub: 'Set GPS to "Christmas Tree Point" — the whole city at your feet.',
+    emoji: '🌃', fallback: 'City lights at dusk',
+    bgColor: 'linear-gradient(135deg, #991B1B, #B91C1C)',
+    address: 'Christmas Tree Point Rd, San Francisco',
+    mapsName: 'Christmas Tree Point Twin Peaks',
+    lat: 37.7549181, lng: -122.4466497,
+    meta: [{ icon: 'clock', text: '~30 min' }, { icon: 'walk', text: 'Short walk' }],
+    tips: [
+      'Set GPS to "Christmas Tree Point" specifically — not "Twin Peaks"',
+      'Sunset timing is gold — check sunset time and arrive 20 min before',
+      'Free parking lot at the top'
+    ],
+    warnings: [
+      "Uber/Lyft/Waymo sometimes won't drive up here — drive your own car",
+      'Notoriously windy and 10°F colder than the city below',
+      'Parking is tight — be patient or circle once'
+    ],
+    todos: [
+      'Walk to the railing for the full city skyline',
+      'Look for the Bay Bridge AND Golden Gate in one view',
+      'Stay for city lights coming on at dusk'
+    ]
+  },
+  { step: 9, time: '7:05 PM',
+    titleHtml: 'Fortune <span class="ital">Cookie</span>',
+    sub: 'Tiny Chinatown alley, hand-folded cookies, 60+ year tradition.',
+    emoji: '🥠', fallback: 'Hand-folded in Ross Alley',
+    bgColor: 'linear-gradient(135deg, #DC2626, #B91C1C)',
+    address: '56 Ross Alley, San Francisco',
+    mapsName: 'Golden Gate Fortune Cookie Factory',
+    lat: 37.7957222, lng: -122.4073361,
+    meta: [{ icon: 'clock', text: '~15 min' }, { icon: 'cash', text: 'CASH ONLY' }],
+    tips: [
+      'BRING CASH — most transactions are cash-only (small bills)',
+      "It's a hole-in-the-wall on Ross Alley — look for the sign",
+      "$3.50 lets you write a custom fortune they'll bake into a cookie",
+      'They give you a free hot cookie when you walk in'
+    ],
+    warnings: [
+      'CASH ONLY — bring small bills',
+      'Ask BEFORE filming — workers are working, be respectful',
+      "Tiny space — limit group size, don't crowd the door"
+    ],
+    todos: [
+      'Watch the cookies being hand-folded on the press',
+      'Buy a bag of fresh cookies (way better than restaurant ones)',
+      'Write a custom fortune for someone in the family'
+    ]
+  },
+  { step: 10, time: '7:35 PM',
+    titleHtml: 'Pakwan on <span class="ital">16th</span>',
+    sub: "Dinner. Mahi's favorites, as taught by Afsana.",
+    emoji: '🍛', fallback: 'Goat biryani spicy',
+    bgColor: 'linear-gradient(135deg, #B91C1C, #7F1414)',
+    address: '3182 16th St, San Francisco',
+    mapsName: 'Pakwan Restaurant 16th Street San Francisco',
+    lat: 37.7649917, lng: -122.4236361,
+    meta: [{ icon: 'clock', text: '~1.5 hours' }, { icon: 'star', text: '4.3 · Halal · $' }],
+    tips: [
+      'Open until 11 PM — no rush even arriving at 7:30',
+      'Counter-order style — order at the register, food brought to your table',
+      '16th St parking is rough — try Albion or Guerrero side streets'
+    ],
+    warnings: [
+      'The Mission at night is lively — situational awareness when walking from car',
+      'No reservations — go straight in, table turnover is fast',
+      'Spice level is real — "spicy" means SPICY'
+    ],
+    menu: [
+      { name: 'Goat Biryani (spicy)', desc: "Mahi's pick. Aromatic, tender goat, perfectly spiced rice. Shareable." },
+      { name: 'Beef Bihari Boti Kabob', desc: "Slow-marinated beef strips, deep smoky flavor — Mahi's favorite" },
+      { name: 'Beef Seekh Kabob', desc: 'Spiced minced beef, char-grilled — order extra naan to wrap them' },
+      { name: 'Achari Gosht', desc: 'Goat in pickled spice gravy — tangy, perfect with rice' },
+      { name: 'Nihari', desc: "Slow-cooked beef stew, traditionally breakfast — Mahi orders it for dinner" },
+      { name: 'Garlic Naan', desc: 'Order enough for the table — at least 1 per person' },
+      { name: 'Mango Lassi', desc: 'Cools the spice. Best in the city per locals.' }
+    ],
+    todos: [
+      'Order family-style — share everything',
+      'Save room for the naan dipping at the end',
+      "Tell the staff it's the in-laws' first time — they're warm hosts"
+    ]
+  },
+  { type: 'outro',
+    titleHtml: 'Made it.<br/><span class="ital">Welcome to SF.</span>',
+    sub: 'Eleven stops, one perfect day. Drive safe back to the hotel.'
+  }
+];
+
+// Verified Unsplash photo IDs (free, hotlink-friendly via images.unsplash.com)
+const photos = {
+  2: 'photo-1631452180519-c014fe946bc7', // food / curry
+  3: 'photo-1551279880-03041531948f',     // SF wharf
+  4: 'photo-1467810563316-b5476525c0f9',  // SF pier / waterfront
+  5: 'photo-1480714378408-67cf0d13bc1b',  // SF city / bay
+  6: 'photo-1582719471384-894fbb16e074',  // architecture / columns
+  7: 'photo-1501594907352-04cda38ebc29',  // golden gate bridge
+  8: 'photo-1534050359320-02900022671e',  // city night view
+  9: 'photo-1582640429369-31c9d8b5a8b8',  // chinatown / lantern
+  10: 'photo-1585937421612-70a008356fbe', // indian/pakistani food
+  1: 'photo-1566073771259-6a8506099945'   // hotel
+};
+
+const ICONS = {
+  clock: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>',
+  car: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 17h2v-3.3a4 4 0 0 0-.8-2.4l-2-2.7a4 4 0 0 0-3.2-1.6H8.9a4 4 0 0 0-3.2 1.6l-2 2.7A4 4 0 0 0 3 13.7V17h2"/><circle cx="7" cy="17" r="2"/><circle cx="17" cy="17" r="2"/></svg>',
+  walk: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="13" cy="4" r="2"/><path d="M15 22l-2-8-3 3v6"/><path d="M10 8l3-1 3 2 2 3"/></svg>',
+  star: '<svg viewBox="0 0 24 24" fill="currentColor"><polygon points="12 2 15 9 22 9 17 14 19 21 12 17 5 21 7 14 2 9 9 9"/></svg>',
+  cash: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2"/></svg>',
+  pin: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0z"/><circle cx="12" cy="10" r="3"/></svg>'
+};
+
+// ===== ELEMENTS =====
+const track = document.getElementById('track');
+const dotsEl = document.getElementById('dots');
+const progressEl = document.getElementById('progress');
+const counter = document.getElementById('counter');
+const prevBtn = document.getElementById('prevBtn');
+const nextBtn = document.getElementById('nextBtn');
+const modal = document.getElementById('modal');
+const modalBackdrop = document.getElementById('modalBackdrop');
+const modalIcon = document.getElementById('modalIcon');
+const modalEyebrow = document.getElementById('modalEyebrow');
+const modalTitle = document.getElementById('modalTitle');
+const modalContent = document.getElementById('modalContent');
+const closeBtn = document.getElementById('closeModal');
+
+function appleMapsUrl(name, lat, lng) {
+  return 'https://maps.apple.com/?q=' + encodeURIComponent(name) + '&ll=' + lat + ',' + lng;
+}
+
+function renderSlide(s, i) {
+  if (s.type === 'cover') {
+    const statsHtml = s.stats.map(st => '<div class="cover-stat"><div class="label">' + st.label + '</div><div class="value">' + st.value + '</div></div>').join('');
+    return '<div class="slide active" data-i="' + i + '">' +
+      '<div class="cover">' +
+        '<div class="cover-decoration"></div>' +
+        '<div class="cover-decoration-2"></div>' +
+        '<div>' +
+          '<div class="cover-eyebrow">' + s.eyebrow + '</div>' +
+          '<h1 class="cover-title">' + s.titleHtml + '</h1>' +
+          '<p class="cover-middle">' + s.middle + '</p>' +
+        '</div>' +
+        '<div>' +
+          '<div class="cover-stats">' + statsHtml + '</div>' +
+          '<button class="cover-cta" data-action="next">Start the day' +
+            '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>' +
+          '</button>' +
+        '</div>' +
+      '</div>' +
+    '</div>';
+  }
+  if (s.type === 'outro') {
+    return '<div class="slide" data-i="' + i + '">' +
+      '<div class="outro">' +
+        '<div class="outro-mark">~</div>' +
+        '<h2 class="outro-title">' + s.titleHtml + '</h2>' +
+        '<p class="outro-sub">' + s.sub + '</p>' +
+      '</div>' +
+    '</div>';
+  }
+
+  const metaHtml = (s.meta || []).map(m => '<span class="card-meta-item">' + (ICONS[m.icon] || '') + '<span>' + m.text + '</span></span>').join('');
+
+  const chips = [];
+  if (s.tips && s.tips.length) chips.push('<button class="chip tip" data-modal="tips" data-stop="' + i + '"><span class="chip-emoji">💡</span>Tips</button>');
+  if (s.warnings && s.warnings.length) chips.push('<button class="chip warn" data-modal="warnings" data-stop="' + i + '"><span class="chip-emoji">⚠️</span>Warnings</button>');
+  if (s.menu && s.menu.length) chips.push('<button class="chip menu" data-modal="menu" data-stop="' + i + '"><span class="chip-emoji">🍽️</span>Order</button>');
+  if (s.todos && s.todos.length) chips.push('<button class="chip do" data-modal="todos" data-stop="' + i + '"><span class="chip-emoji">🎯</span>Do</button>');
+  if (s.lat) chips.push('<a class="chip maps" href="' + appleMapsUrl(s.mapsName || s.address, s.lat, s.lng) + '" target="_blank" rel="noopener">' + ICONS.pin + 'Maps</a>');
+
+  const photoId = photos[s.step];
+  const imgSrc = photoId ? 'https://images.unsplash.com/' + photoId + '?w=1200&q=80&auto=format&fit=crop' : '';
+
+  return '<div class="slide" data-i="' + i + '">' +
+    '<div class="card">' +
+      '<div class="card-image" style="--fallback-bg: ' + s.bgColor + '">' +
+        '<div class="card-image-fallback">' +
+          '<div class="emoji">' + s.emoji + '</div>' +
+          '<div class="text">' + (s.fallback || '') + '</div>' +
+        '</div>' +
+        (imgSrc ? '<img data-src="' + imgSrc + '" alt="' + (s.fallback || '') + '" />' : '') +
+        '<div class="step-badge">' +
+          '<span class="num">' + s.step + '</span>' +
+          '<span class="time">' + s.time + '</span>' +
+        '</div>' +
+      '</div>' +
+      '<div class="card-body">' +
+        '<h2 class="card-title">' + s.titleHtml + '</h2>' +
+        '<p class="card-sub">' + s.sub + '</p>' +
+        '<div class="card-meta">' + metaHtml + '</div>' +
+        '<div class="actions">' + chips.join('') + '</div>' +
+      '</div>' +
+    '</div>' +
+  '</div>';
+}
+
+track.innerHTML = stops.map(renderSlide).join('');
+
+// Lazy-load images and fade them in only if they load successfully
+document.querySelectorAll('.card-image img').forEach(img => {
+  const src = img.getAttribute('data-src');
+  if (!src) return;
+  const test = new Image();
+  test.onload = () => { img.src = src; img.classList.add('loaded'); };
+  test.onerror = () => {}; // keep colored fallback
+  test.src = src;
+});
+
+// Dots + progress
+stops.forEach((_, i) => {
+  const d = document.createElement('div');
+  d.className = 'dot' + (i === 0 ? ' active' : '');
+  dotsEl.appendChild(d);
+  const p = document.createElement('div');
+  p.className = 'progress-bar' + (i === 0 ? ' active' : '');
+  p.innerHTML = '<div class="progress-bar-fill"></div>';
+  progressEl.appendChild(p);
+});
+
+let current = 0;
+function go(i) {
+  if (i < 0 || i >= stops.length) return;
+  current = i;
+  track.style.transform = 'translateX(-' + (i * 100) + '%)';
+  document.querySelectorAll('.slide').forEach((s, idx) => s.classList.toggle('active', idx === i));
+  document.querySelectorAll('.dot').forEach((d, idx) => d.classList.toggle('active', idx === i));
+  document.querySelectorAll('.progress-bar').forEach((p, idx) => {
+    p.classList.remove('active', 'done');
+    if (idx < i) p.classList.add('done');
+    else if (idx === i) p.classList.add('active');
+  });
+  counter.textContent = (i + 1) + ' / ' + stops.length;
+  prevBtn.disabled = i === 0;
+  nextBtn.disabled = i === stops.length - 1;
+}
+
+// Buttons
+prevBtn.addEventListener('click', () => go(current - 1));
+nextBtn.addEventListener('click', () => go(current + 1));
+
+// Event delegation for CTA and modal triggers
+document.addEventListener('click', (e) => {
+  const cta = e.target.closest('[data-action="next"]');
+  if (cta) { go(current + 1); return; }
+
+  const chip = e.target.closest('[data-modal]');
+  if (chip) {
+    const kind = chip.dataset.modal;
+    const stopIdx = parseInt(chip.dataset.stop, 10);
+    openModal(stopIdx, kind);
+    return;
+  }
+});
+
+// Keyboard
+document.addEventListener('keydown', e => {
+  if (modal.classList.contains('show')) {
+    if (e.key === 'Escape') closeModalFn();
+    return;
+  }
+  if (e.key === 'ArrowLeft') go(current - 1);
+  if (e.key === 'ArrowRight') go(current + 1);
+});
+
+// Touch swipe
+let sx = 0, dx = 0, sw = false;
+track.addEventListener('touchstart', e => { sx = e.touches[0].clientX; sw = true; dx = 0; }, { passive: true });
+track.addEventListener('touchmove', e => { if (sw) dx = e.touches[0].clientX - sx; }, { passive: true });
+track.addEventListener('touchend', () => {
+  if (!sw) return;
+  if (Math.abs(dx) > 50) go(current + (dx < 0 ? 1 : -1));
+  sw = false; dx = 0;
+});
+
+function openModal(i, kind) {
+  const s = stops[i];
+  const meta = {
+    tips: { emoji: '💡', cls: 'tip', eyebrow: 'Tips & Tricks', title: 'Insider Notes' },
+    warnings: { emoji: '⚠️', cls: 'warn', eyebrow: 'Heads Up', title: 'Things to Know' },
+    menu: { emoji: '🍽️', cls: 'menu', eyebrow: 'What to Order', title: 'The Menu' },
+    todos: { emoji: '🎯', cls: 'do', eyebrow: 'Things to Do', title: "While You're Here" }
+  }[kind];
+  if (!meta) return;
+
+  modalIcon.textContent = meta.emoji;
+  modalIcon.className = 'modal-icon ' + meta.cls;
+  modalEyebrow.textContent = s.titleHtml.replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim() + ' · ' + meta.eyebrow;
+  modalTitle.textContent = meta.title;
+
+  let html = '<ul>';
+  if (kind === 'menu') {
+    html += s.menu.map(m => '<li class="menu-item"><div class="menu-item-name">' + m.name + '</div><div class="menu-item-desc">' + m.desc + '</div></li>').join('');
+  } else {
+    const items = kind === 'tips' ? s.tips : kind === 'warnings' ? s.warnings : s.todos;
+    html += items.map(t => '<li>' + t + '</li>').join('');
+  }
+  html += '</ul>';
+  modalContent.innerHTML = html;
+
+  modal.classList.add('show');
+  modalBackdrop.classList.add('show');
+}
+
+function closeModalFn() {
+  modal.classList.remove('show');
+  modalBackdrop.classList.remove('show');
+}
+
+closeBtn.addEventListener('click', closeModalFn);
+modalBackdrop.addEventListener('click', closeModalFn);
+
+// Modal swipe down to close
+let mSy = 0, mDy = 0, mSw = false;
+modal.addEventListener('touchstart', e => {
+  if (modal.scrollTop === 0) { mSy = e.touches[0].clientY; mSw = true; }
+}, { passive: true });
+modal.addEventListener('touchmove', e => {
+  if (!mSw) return;
+  mDy = e.touches[0].clientY - mSy;
+  if (mDy > 0) modal.style.transform = 'translateY(' + mDy + 'px)';
+}, { passive: true });
+modal.addEventListener('touchend', () => {
+  if (!mSw) return;
+  if (mDy > 100) closeModalFn();
+  modal.style.transform = '';
+  mDy = 0; mSw = false;
+});
+
+go(0);
+</script>
+
+</body>
+</html>

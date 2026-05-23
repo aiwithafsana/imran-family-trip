@@ -1,0 +1,712 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>Tahoe Day — In-Laws Edition</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #FFF8F3;
+    --card: #ffffff;
+    --red: #B91C1C;
+    --red-deep: #7F1414;
+    --red-soft: #FEE2E2;
+    --ink: #1A1A1A;
+    --ink-soft: #4A4A4A;
+    --ink-dim: #8A8A8A;
+    --line: rgba(0,0,0,0.08);
+    --tip: #047857;
+    --warn: #B45309;
+    --menu: #B91C1C;
+    --do: #1E40AF;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; overflow: hidden; background: var(--bg); color: var(--ink); font-family: 'Inter', sans-serif; -webkit-font-smoothing: antialiased; }
+
+  .header {
+    position: fixed; top: 0; left: 0; right: 0;
+    padding: 14px 16px 14px;
+    background: linear-gradient(180deg, rgba(255,248,243,0.95), rgba(255,248,243,0));
+    z-index: 50;
+    display: flex; align-items: center; gap: 12px;
+    backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+  }
+  .back-btn {
+    width: 38px; height: 38px;
+    border-radius: 50%;
+    border: 1px solid var(--line);
+    background: var(--card);
+    color: var(--red);
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer;
+    text-decoration: none;
+    flex-shrink: 0;
+    transition: all 0.2s ease;
+    box-shadow: 0 2px 8px rgba(185,28,28,0.08);
+  }
+  .back-btn:active { transform: scale(0.94); }
+  .back-btn svg { width: 16px; height: 16px; }
+  .header-title { font-family: 'Fraunces', serif; font-size: 16px; font-weight: 500; letter-spacing: -0.01em; flex: 1; }
+  .header-title em { font-style: italic; color: var(--red); font-weight: 400; }
+  .header-meta { font-size: 11px; color: var(--red); letter-spacing: 0.1em; text-transform: uppercase; font-weight: 600; }
+
+  .progress { position: fixed; top: 58px; left: 16px; right: 16px; display: flex; gap: 3px; z-index: 49; }
+  .progress-bar { flex: 1; height: 2.5px; background: rgba(185,28,28,0.15); border-radius: 2px; overflow: hidden; }
+  .progress-bar-fill { height: 100%; background: var(--red); width: 0; transition: width 0.4s ease; }
+  .progress-bar.done .progress-bar-fill, .progress-bar.active .progress-bar-fill { width: 100%; }
+
+  .stage { width: 100vw; height: 100vh; position: relative; overflow: hidden; background: var(--bg); }
+  .track { display: flex; width: 100%; height: 100%; transition: transform 0.5s cubic-bezier(0.32, 0.72, 0, 1); will-change: transform; }
+  .slide { flex: 0 0 100%; height: 100vh; position: relative; overflow: hidden; padding: 90px 18px 100px; display: flex; flex-direction: column; }
+
+  .card {
+    flex: 1; background: var(--card); border-radius: 24px; overflow: hidden;
+    position: relative; display: flex; flex-direction: column;
+    box-shadow: 0 1px 0 rgba(0,0,0,0.04), 0 8px 24px rgba(185,28,28,0.08), 0 24px 48px rgba(0,0,0,0.06);
+    border: 1px solid var(--line);
+  }
+  .card-image { position: relative; width: 100%; height: 46%; overflow: hidden; background: var(--red-soft); }
+  .card-image::before {
+    content: ""; position: absolute; inset: 0;
+    background: var(--fallback-bg, linear-gradient(135deg, var(--red-deep), var(--red)));
+    z-index: 0;
+  }
+  .card-image img {
+    position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover;
+    z-index: 1; transform: scale(1.05); transition: transform 4s ease, opacity 0.4s ease; opacity: 0;
+  }
+  .card-image img.loaded { opacity: 1; }
+  .slide.active .card-image img.loaded { transform: scale(1); }
+  .card-image::after {
+    content: ""; position: absolute; inset: 0;
+    background: linear-gradient(180deg, rgba(0,0,0,0) 60%, rgba(0,0,0,0.25) 100%);
+    z-index: 2; pointer-events: none;
+  }
+  .card-image-fallback {
+    position: absolute; inset: 0; z-index: 1;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    color: rgba(255,255,255,0.95); padding: 30px;
+    text-align: center;
+  }
+  .card-image-fallback .emoji { font-size: 56px; margin-bottom: 12px; }
+  .card-image-fallback .text {
+    font-family: 'Fraunces', serif; font-style: italic; font-size: 22px;
+    line-height: 1.1; letter-spacing: -0.01em;
+  }
+
+  .step-badge {
+    position: absolute; top: 14px; left: 14px; z-index: 3;
+    display: flex; align-items: center; gap: 8px;
+    background: var(--card); padding: 6px 12px 6px 6px;
+    border-radius: 100px; font-size: 11.5px; font-weight: 600;
+    color: var(--ink); box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+  }
+  .step-badge .num {
+    width: 22px; height: 22px; background: var(--red); color: #fff; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700;
+  }
+  .step-badge .time { color: var(--red); font-weight: 700; letter-spacing: 0.04em; }
+
+  .card-body { flex: 1; padding: 18px 22px 18px; display: flex; flex-direction: column; overflow: hidden; }
+  .card-title { font-family: 'Fraunces', serif; font-size: 28px; line-height: 1.0; letter-spacing: -0.025em; font-weight: 500; color: var(--ink); margin-bottom: 6px; }
+  .card-title .ital { font-style: italic; color: var(--red); font-weight: 400; }
+  .card-sub { font-size: 14px; color: var(--ink-soft); line-height: 1.45; margin-bottom: 12px; }
+  .card-meta { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; font-size: 11.5px; color: var(--ink-dim); padding-bottom: 12px; border-bottom: 1px solid var(--line); }
+  .card-meta-item { display: flex; align-items: center; gap: 5px; }
+  .card-meta-item svg { width: 12px; height: 12px; opacity: 0.6; }
+
+  .actions { display: flex; gap: 6px; flex-wrap: wrap; margin-top: auto; }
+  .chip {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 9px 12px; border-radius: 100px;
+    font-size: 12.5px; font-weight: 600; border: 1px solid;
+    cursor: pointer; background: transparent; font-family: 'Inter', sans-serif;
+    text-decoration: none; transition: all 0.15s ease;
+  }
+  .chip:active { transform: scale(0.95); }
+  .chip svg { width: 13px; height: 13px; }
+  .chip-emoji { font-size: 13px; line-height: 1; }
+  .chip.tip { color: var(--tip); border-color: rgba(4,120,87,0.3); background: rgba(4,120,87,0.05); }
+  .chip.warn { color: var(--warn); border-color: rgba(180,83,9,0.3); background: rgba(180,83,9,0.06); }
+  .chip.menu { color: var(--red); border-color: rgba(185,28,28,0.3); background: rgba(185,28,28,0.05); }
+  .chip.do { color: var(--do); border-color: rgba(30,64,175,0.3); background: rgba(30,64,175,0.05); }
+  .chip.maps { color: #fff; background: var(--ink); border-color: var(--ink); font-weight: 700; }
+
+  .nav {
+    position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); z-index: 50;
+    display: flex; align-items: center; gap: 12px;
+    background: var(--card); padding: 8px 10px; border-radius: 100px;
+    box-shadow: 0 8px 24px rgba(185,28,28,0.15), 0 2px 6px rgba(0,0,0,0.05);
+    border: 1px solid var(--line);
+  }
+  .nav-btn {
+    width: 38px; height: 38px; border-radius: 50%; border: none;
+    background: var(--red); color: #fff; cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .nav-btn:disabled { background: var(--red-soft); color: rgba(185,28,28,0.4); cursor: not-allowed; }
+  .nav-btn svg { width: 16px; height: 16px; }
+  .dots { display: flex; gap: 5px; padding: 0 4px; }
+  .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--red-soft); transition: all 0.3s ease; }
+  .dot.active { background: var(--red); width: 18px; border-radius: 4px; }
+
+  .modal-backdrop { position: fixed; inset: 0; background: rgba(26,26,26,0.55); z-index: 100; opacity: 0; pointer-events: none; transition: opacity 0.3s ease; }
+  .modal-backdrop.show { opacity: 1; pointer-events: auto; }
+  .modal {
+    position: fixed; left: 0; right: 0; bottom: 0;
+    background: var(--card); border-radius: 28px 28px 0 0;
+    z-index: 101; transform: translateY(100%);
+    transition: transform 0.4s cubic-bezier(0.32, 0.72, 0, 1);
+    max-height: 80vh; overflow-y: auto;
+    padding: 12px 24px 40px;
+    box-shadow: 0 -8px 32px rgba(0,0,0,0.15);
+  }
+  .modal.show { transform: translateY(0); }
+  .modal-handle { width: 44px; height: 4px; background: rgba(0,0,0,0.18); border-radius: 2px; margin: 0 auto 20px; }
+  .modal-header { display: flex; align-items: center; gap: 12px; margin-bottom: 18px; padding-bottom: 16px; border-bottom: 1px solid var(--line); }
+  .modal-icon { width: 46px; height: 46px; border-radius: 14px; display: flex; align-items: center; justify-content: center; font-size: 22px; }
+  .modal-icon.tip { background: rgba(4,120,87,0.12); }
+  .modal-icon.warn { background: rgba(180,83,9,0.12); }
+  .modal-icon.menu { background: rgba(185,28,28,0.1); }
+  .modal-icon.do { background: rgba(30,64,175,0.1); }
+  .modal-title-block { flex: 1; }
+  .modal-eyebrow { font-size: 10px; letter-spacing: 0.15em; text-transform: uppercase; color: var(--ink-dim); margin-bottom: 3px; font-weight: 600; }
+  .modal-title { font-family: 'Fraunces', serif; font-size: 22px; font-weight: 500; letter-spacing: -0.01em; }
+  .close-btn { width: 32px; height: 32px; border-radius: 50%; background: rgba(0,0,0,0.06); border: none; color: var(--ink); cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: 16px; }
+  .modal-content { font-size: 14.5px; line-height: 1.55; color: var(--ink-soft); }
+  .modal-content ul { list-style: none; padding: 0; }
+  .modal-content li { padding: 14px 0; border-bottom: 1px solid var(--line); display: flex; gap: 12px; align-items: flex-start; }
+  .modal-content li:last-child { border-bottom: none; }
+  .modal-content li::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--red); flex-shrink: 0; margin-top: 8px; }
+  .modal-content li.menu-item { display: block; padding: 14px 0; }
+  .modal-content li.menu-item::before { display: none; }
+  .menu-item-name { font-weight: 500; color: var(--ink); font-size: 15.5px; margin-bottom: 4px; font-family: 'Fraunces', serif; font-style: italic; }
+  .menu-item-desc { font-size: 13.5px; color: var(--ink-dim); line-height: 1.5; }
+
+  .cover {
+    position: relative; flex: 1;
+    background: linear-gradient(135deg, #FFFFFF 0%, #FFEBEB 100%);
+    border-radius: 24px; overflow: hidden;
+    box-shadow: 0 8px 24px rgba(185,28,28,0.08), 0 24px 48px rgba(0,0,0,0.06);
+    border: 1px solid var(--line);
+    display: flex; flex-direction: column; justify-content: space-between; padding: 36px 28px;
+  }
+  .cover-decoration { position: absolute; top: -40px; right: -40px; width: 220px; height: 220px; background: var(--red); border-radius: 50%; opacity: 0.08; }
+  .cover-decoration-2 { position: absolute; bottom: -60px; left: -60px; width: 180px; height: 180px; background: var(--red); border-radius: 50%; opacity: 0.06; }
+  .cover-eyebrow { font-size: 11px; letter-spacing: 0.3em; text-transform: uppercase; color: var(--red); margin-bottom: 18px; font-weight: 600; display: flex; align-items: center; gap: 10px; position: relative; z-index: 2; }
+  .cover-eyebrow::before { content: ""; width: 20px; height: 1px; background: var(--red); }
+  .cover-title { font-family: 'Fraunces', serif; font-size: 56px; line-height: 0.95; letter-spacing: -0.03em; font-weight: 400; position: relative; z-index: 2; }
+  .cover-title .ital { font-style: italic; color: var(--red); }
+  .cover-middle { position: relative; z-index: 2; font-family: 'Fraunces', serif; font-style: italic; font-size: 17px; color: var(--ink-soft); line-height: 1.4; margin: 18px 0; }
+  .cover-stats { position: relative; z-index: 2; display: flex; gap: 20px; padding-top: 18px; border-top: 1px solid rgba(185,28,28,0.15); margin-bottom: 18px; }
+  .cover-stat .label { font-size: 9.5px; letter-spacing: 0.15em; text-transform: uppercase; color: var(--ink-dim); margin-bottom: 4px; font-weight: 600; }
+  .cover-stat .value { font-family: 'Fraunces', serif; font-size: 22px; font-weight: 500; }
+  .cover-stat .value .red { color: var(--red); }
+  .cover-cta { position: relative; z-index: 2; display: inline-flex; align-items: center; gap: 8px; background: var(--red); color: #fff; padding: 14px 22px; border-radius: 100px; font-weight: 600; font-size: 14px; align-self: flex-start; border: none; cursor: pointer; box-shadow: 0 6px 16px rgba(185,28,28,0.3); }
+  .cover-cta svg { width: 16px; height: 16px; }
+
+  .outro { position: relative; flex: 1; background: var(--red); color: #fff; border-radius: 24px; overflow: hidden; box-shadow: 0 8px 24px rgba(185,28,28,0.25); display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; padding: 40px 32px; }
+  .outro::before { content: ""; position: absolute; top: -100px; right: -100px; width: 300px; height: 300px; background: rgba(255,255,255,0.06); border-radius: 50%; }
+  .outro::after { content: ""; position: absolute; bottom: -80px; left: -80px; width: 220px; height: 220px; background: rgba(255,255,255,0.05); border-radius: 50%; }
+  .outro-mark { font-family: 'Fraunces', serif; font-style: italic; font-size: 56px; margin-bottom: 14px; position: relative; z-index: 2; opacity: 0.9; }
+  .outro-title { font-family: 'Fraunces', serif; font-size: 38px; line-height: 1.0; letter-spacing: -0.025em; margin-bottom: 18px; position: relative; z-index: 2; font-weight: 400; }
+  .outro-title .ital { font-style: italic; }
+  .outro-sub { font-family: 'Fraunces', serif; font-style: italic; font-size: 17px; line-height: 1.4; max-width: 280px; opacity: 0.9; position: relative; z-index: 2; }
+
+  @media (min-width: 600px) {
+    body { background: #F5EBE0; display: flex; align-items: center; justify-content: center; }
+    .stage { max-width: 430px; max-height: 920px; height: 100vh; box-shadow: 0 20px 60px rgba(0,0,0,0.15); }
+    .header, .progress { max-width: 430px; left: 50%; transform: translateX(-50%); right: auto; width: 100%; }
+    .progress { width: calc(430px - 32px); }
+  }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <a href="index.html" class="back-btn" aria-label="Back to trip overview">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+  </a>
+  <div class="header-title"><em>A Day at</em> Lake Tahoe</div>
+  <div class="header-meta" id="counter">1 / 9</div>
+</div>
+
+<div class="progress" id="progress"></div>
+
+<div class="stage">
+  <div class="track" id="track"></div>
+</div>
+
+<div class="nav">
+  <button class="nav-btn" id="prevBtn" aria-label="Previous">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+  </button>
+  <div class="dots" id="dots"></div>
+  <button class="nav-btn" id="nextBtn" aria-label="Next">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+  </button>
+</div>
+
+<div class="modal-backdrop" id="modalBackdrop"></div>
+<div class="modal" id="modal">
+  <div class="modal-handle"></div>
+  <div class="modal-header">
+    <div class="modal-icon" id="modalIcon"></div>
+    <div class="modal-title-block">
+      <div class="modal-eyebrow" id="modalEyebrow"></div>
+      <div class="modal-title" id="modalTitle"></div>
+    </div>
+    <button class="close-btn" id="closeModal">✕</button>
+  </div>
+  <div class="modal-content" id="modalContent"></div>
+</div>
+
+<script>
+const stops = [
+  { type: 'cover',
+    eyebrow: 'For the in-laws · Saturday at Tahoe',
+    titleHtml: 'A Day at<br/><span class="ital">Lake Tahoe</span>',
+    middle: 'Seven stops from a halal lunch in town to sunset over the lake. No hiking required.',
+    stats: [
+      { label: 'Stops', value: '7' },
+      { label: 'Start', value: '<span class="red">1 PM</span>' },
+      { label: 'End', value: '~8 PM' }
+    ]
+  },
+  { step: 1, time: '1:00 PM',
+    titleHtml: 'Shangrila <span class="ital">Kitchen</span>',
+    sub: 'Lunch. Halal Himalayan/Nepalese — momos, karahi, and naan.',
+    emoji: '🥟', fallback: 'Momos & masala chai',
+    bgColor: 'linear-gradient(135deg, #B91C1C, #DC2626)',
+    address: '1142 Ski Run Blvd, South Lake Tahoe',
+    mapsName: 'Shangrila Himalayan Kitchen Tahoe',
+    lat: 38.9443417, lng: -119.9549239,
+    meta: [{ icon: 'clock', text: '~1 hour' }, { icon: 'star', text: '4.3 · Halal' }],
+    tips: [
+      'One of the few clearly halal-friendly spots in South Lake Tahoe',
+      'Closed Thursdays — double-check before you go',
+      'Phone: (530) 600-3177 — call ahead, kitchen runs slow when busy',
+      'For seafood alternative: Overland Meat & Seafood does fresh poke on Fridays'
+    ],
+    warnings: [
+      'Kitchen can take 45-60 min when busy — order quickly after sitting',
+      'Small space, fills up fast — early lunch (1 PM) is the sweet spot',
+      '18% gratuity may auto-add — check the receipt'
+    ],
+    menu: [
+      { name: 'Lamb Momos', desc: 'Steamed Tibetan dumplings — the signature. Try them in soup if it\'s cold out' },
+      { name: 'Chicken Tikka Masala', desc: 'Rich creamy tomato curry — always a crowd-pleaser' },
+      { name: 'Lamb Karahi', desc: 'Spiced lamb in a karahi pan, generous portion for sharing' },
+      { name: 'Veggie Korma', desc: 'Mild, creamy, kid-friendly if anyone wants less spice' },
+      { name: 'Garlic Naan', desc: 'Order extra — it\'s the best part for soaking up curry' },
+      { name: 'Mango Lassi', desc: 'Sweet, cold, cools the spice — perfect with the meal' }
+    ],
+    todos: [
+      'Order family-style and share',
+      'Start with momos, then mains',
+      'Save room for a quick chai before you leave'
+    ]
+  },
+  { step: 2, time: '2:15 PM',
+    titleHtml: 'Heavenly <span class="ital">Village</span>',
+    sub: 'Lively walkable district — shops, cafés, photo spots, easy strolling.',
+    emoji: '🛍️', fallback: 'Mountain-village stroll',
+    bgColor: 'linear-gradient(135deg, #991B1B, #B91C1C)',
+    address: '1001 Heavenly Village Way, South Lake Tahoe',
+    mapsName: 'Heavenly Village South Lake Tahoe',
+    lat: 38.9553807, lng: -119.9434083,
+    meta: [{ icon: 'clock', text: '~45 min' }, { icon: 'walk', text: 'Flat · easy walking' }],
+    tips: [
+      'Park in the Heavenly Village garage — 2 hours free across the street',
+      'Best time for photos is mid-afternoon light through the pine trees',
+      'This is also where you\'ll grab the gondola at 3 PM — no need to move the car'
+    ],
+    warnings: [
+      'It\'s the most touristy area — prices on snacks and drinks are inflated',
+      'Some "free" activities (mini-golf, trampoline) are overpriced — skip those',
+      'Saturday afternoon gets crowded — expect lines for popular spots'
+    ],
+    todos: [
+      'Browse boutique shops along the village square',
+      'Grab a coffee or dessert from one of the cafés',
+      'Find the village fountain for a group photo',
+      'Use the restrooms before getting in the gondola line'
+    ]
+  },
+  { step: 3, time: '3:00 PM',
+    titleHtml: 'Heavenly <span class="ital">Gondola</span>',
+    sub: 'Ten thousand feet up, panoramic lake views, no hiking required.',
+    emoji: '🚠', fallback: 'Views from 9,150 ft',
+    bgColor: 'linear-gradient(135deg, #7F1414, #A0001E)',
+    address: 'Heavenly Mountain Resort, South Lake Tahoe',
+    mapsName: 'Heavenly Gondola South Lake Tahoe',
+    lat: 38.955, lng: -119.9398,
+    meta: [{ icon: 'clock', text: '~1.5 hours' }, { icon: 'walk', text: 'Optional, minimal' }],
+    tips: [
+      'Buy tickets online ahead of time — skips the base lodge line',
+      'The observation deck at the top has the best lake panorama in Tahoe',
+      'Café and benches at the summit — easy to spend an hour up there',
+      'Look for the heart-shaped photo spot at the upper deck'
+    ],
+    warnings: [
+      'It\'s 9,150 ft — air is thin, take it slow, sip water',
+      'Up to 20°F colder than the village — bring a real jacket, not a hoodie',
+      'Sun is intense at altitude even when cold — sunglasses + sunscreen',
+      'Last gondola down is usually 5 PM — check posted hours at the base'
+    ],
+    todos: [
+      'Ride up to the 2.4-mile mid-station, then to the observation deck',
+      'Walk the short flat loop at the top — easy for everyone',
+      'Take the panoramic family photo with the lake behind',
+      'Grab a hot drink at the summit café to warm up'
+    ]
+  },
+  { step: 4, time: '4:45 PM',
+    titleHtml: 'Emerald <span class="ital">Bay</span>',
+    sub: 'The most photographed view in California. Drive-up scenic stops only.',
+    emoji: '💎', fallback: 'Postcard Tahoe',
+    bgColor: 'linear-gradient(135deg, #A0001E, #C8102E)',
+    address: 'Emerald Bay Lookout, Highway 89',
+    mapsName: 'Emerald Bay State Park Lookout',
+    lat: 38.954057, lng: -120.1105466,
+    meta: [{ icon: 'clock', text: '~1 hour' }, { icon: 'car', text: 'Drive + walk to overlook' }],
+    tips: [
+      'Three stops to hit: Emerald Bay overlook, Inspiration Point, plus roadside pullouts',
+      'No hiking needed — every viewpoint is steps from the parking',
+      'Hwy 89 is the scenic route — drive slow, the whole road is a viewpoint',
+      'Inspiration Point has restrooms — Emerald Bay overlook does not'
+    ],
+    warnings: [
+      'Parking lots are small and fill fast — be patient or use roadside pullouts',
+      'Steep cliffs at the edges — keep kids close',
+      'Skip the hike down to Vikingsholm — it\'s 1 mile steep each way, no in-law content'
+    ],
+    todos: [
+      'Stop 1: Emerald Bay Overlook — Fannette Island view',
+      'Stop 2: Inspiration Point — different angle, restrooms here',
+      'Stop 3: Any roadside pullout on Hwy 89 — all have postcard views',
+      'Quick group photo at each, then move on'
+    ]
+  },
+  { step: 5, time: '5:45 PM',
+    titleHtml: 'Pope <span class="ital">Beach</span>',
+    sub: 'Long flat shoreline. Sit by the water, skip rocks, breathe in the lake.',
+    emoji: '🏖️', fallback: 'Toes in the lake',
+    bgColor: 'linear-gradient(135deg, #C8102E, #DC2626)',
+    address: 'Pope Beach, Hwy 89, South Lake Tahoe',
+    mapsName: 'Pope Beach South Lake Tahoe',
+    lat: 38.9373712, lng: -120.0315866,
+    meta: [{ icon: 'clock', text: '~1 hour' }, { icon: 'walk', text: 'Flat sand · picnic tables' }],
+    tips: [
+      'Parking is $12 — pay at the kiosk, restrooms throughout the beach',
+      'Long shoreline means you can spread out — walk down for quieter spots',
+      'Bring water shoes — sand mixes with small pebbles in places',
+      'If Pope is crowded: Lakeside Beach (free) or Zephyr Cove are good alternatives'
+    ],
+    warnings: [
+      'Water is COLD year-round even in summer (high alpine lake)',
+      'No food on site — eat at the next stop or pack snacks',
+      'Some tourists play loud music — walk further down for peace'
+    ],
+    todos: [
+      'Sit, breathe, take in the lake — no rush',
+      'Skip rocks at the waterline',
+      'Walk the shoreline 10 min in either direction',
+      'Watch for the mountain reflection on calm water'
+    ]
+  },
+  { step: 6, time: '7:00 PM',
+    titleHtml: 'Retroactive <span class="ital">Arcade</span>',
+    sub: 'Dessert + nostalgia hit. Classic arcade games, $20 all-day pass.',
+    emoji: '🎮', fallback: 'Classic pinball & Skee-Ball',
+    bgColor: 'linear-gradient(135deg, #B91C1C, #991B1B)',
+    address: '4118 Lake Tahoe Blvd, South Lake Tahoe',
+    mapsName: 'Retroactive Arcade South Lake Tahoe',
+    lat: 38.9579288, lng: -119.9424595,
+    meta: [{ icon: 'clock', text: '~30 min' }, { icon: 'star', text: '4.6 · Indoors' }],
+    tips: [
+      '$20 = unlimited free play for the whole day',
+      'Open until 9 PM — plenty of time even arriving at 7',
+      'Snacks and non-alcoholic drinks available inside',
+      'Alternative: ice cream stroll in Heavenly Village if no one wants arcade'
+    ],
+    warnings: [
+      'Small space — limit to 30-45 min',
+      'Can get loud — heads up for anyone sensitive to noise',
+      'Some controllers are aged — try a few games to find favorites'
+    ],
+    todos: [
+      'Pinball — Foo Fighters machine is the local favorite',
+      'Time Crisis 2 for the shooting nostalgia',
+      'Skee-Ball for low-stakes family competition',
+      'Skip out by 7:30 to make sunset'
+    ]
+  },
+  { step: 7, time: '7:30 PM',
+    titleHtml: 'Sunset at <span class="ital">Nevada Beach</span>',
+    sub: 'Final stop. Pine-shaded beach, dramatic sunset over the water.',
+    emoji: '🌅', fallback: 'Pink water, gold mountains',
+    bgColor: 'linear-gradient(135deg, #7F1414, #B91C1C)',
+    address: '416 Bittlers Rd, Zephyr Cove, NV',
+    mapsName: 'Nevada Beach Lake Tahoe',
+    lat: 38.9803377, lng: -119.9534495,
+    meta: [{ icon: 'clock', text: '~30 min' }, { icon: 'walk', text: 'Short walk through pines' }],
+    tips: [
+      'Parking $12 inside the gate, or free along the road just outside',
+      'Walk through the pine grove to the open beach — short and shaded',
+      'Check sunset time — Tahoe sunsets are usually 20-30 min after the sun drops behind the ridge',
+      'Alternatives if Nevada Beach is closed: El Dorado Beach or back to Emerald Bay'
+    ],
+    warnings: [
+      'It WILL be cold after sunset — bring the jacket from earlier',
+      'Mosquitoes can show up at dusk in summer — bug spray helps',
+      'Drive carefully back — Hwy 50 gets dark fast and has wildlife'
+    ],
+    todos: [
+      'Walk through the pines down to the open beach',
+      'Find a bench or log and just sit',
+      'Watch the light shift on the water — best 15 min before "official" sunset',
+      'Capture one last family photo with the colors behind you'
+    ]
+  },
+  { type: 'outro',
+    titleHtml: 'A perfect<br/><span class="ital">Tahoe day.</span>',
+    sub: 'Seven stops, no hiking, all the views. Drive safe back to the hotel.'
+  }
+];
+
+const photos = {
+  1: 'photo-1631452180519-c014fe946bc7', // himalayan/indian food
+  2: 'photo-1605649461784-edc01e8a2ef0', // mountain village
+  3: 'photo-1551524559-8af4e6624178',    // gondola/mountain ride
+  4: 'photo-1597162748689-4ce8de31a5d8', // emerald bay
+  5: 'photo-1502086223501-7ea6ecd79368', // tahoe lake
+  6: 'photo-1511512578047-dfb367046420', // arcade
+  7: 'photo-1465056836041-7f43ac27dcb5'  // sunset lake
+};
+
+const ICONS = {
+  clock: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>',
+  car: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 17h2v-3.3a4 4 0 0 0-.8-2.4l-2-2.7a4 4 0 0 0-3.2-1.6H8.9a4 4 0 0 0-3.2 1.6l-2 2.7A4 4 0 0 0 3 13.7V17h2"/><circle cx="7" cy="17" r="2"/><circle cx="17" cy="17" r="2"/></svg>',
+  walk: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="13" cy="4" r="2"/><path d="M15 22l-2-8-3 3v6"/><path d="M10 8l3-1 3 2 2 3"/></svg>',
+  star: '<svg viewBox="0 0 24 24" fill="currentColor"><polygon points="12 2 15 9 22 9 17 14 19 21 12 17 5 21 7 14 2 9 9 9"/></svg>',
+  pin: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0z"/><circle cx="12" cy="10" r="3"/></svg>'
+};
+
+const track = document.getElementById('track');
+const dotsEl = document.getElementById('dots');
+const progressEl = document.getElementById('progress');
+const counter = document.getElementById('counter');
+const prevBtn = document.getElementById('prevBtn');
+const nextBtn = document.getElementById('nextBtn');
+const modal = document.getElementById('modal');
+const modalBackdrop = document.getElementById('modalBackdrop');
+const modalIcon = document.getElementById('modalIcon');
+const modalEyebrow = document.getElementById('modalEyebrow');
+const modalTitle = document.getElementById('modalTitle');
+const modalContent = document.getElementById('modalContent');
+const closeBtn = document.getElementById('closeModal');
+
+function appleMapsUrl(name, lat, lng) {
+  return 'https://maps.apple.com/?q=' + encodeURIComponent(name) + '&ll=' + lat + ',' + lng;
+}
+
+function renderSlide(s, i) {
+  if (s.type === 'cover') {
+    const statsHtml = s.stats.map(st => '<div class="cover-stat"><div class="label">' + st.label + '</div><div class="value">' + st.value + '</div></div>').join('');
+    return '<div class="slide active" data-i="' + i + '">' +
+      '<div class="cover">' +
+        '<div class="cover-decoration"></div>' +
+        '<div class="cover-decoration-2"></div>' +
+        '<div>' +
+          '<div class="cover-eyebrow">' + s.eyebrow + '</div>' +
+          '<h1 class="cover-title">' + s.titleHtml + '</h1>' +
+          '<p class="cover-middle">' + s.middle + '</p>' +
+        '</div>' +
+        '<div>' +
+          '<div class="cover-stats">' + statsHtml + '</div>' +
+          '<button class="cover-cta" data-action="next">Start the day' +
+            '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>' +
+          '</button>' +
+        '</div>' +
+      '</div>' +
+    '</div>';
+  }
+  if (s.type === 'outro') {
+    return '<div class="slide" data-i="' + i + '">' +
+      '<div class="outro">' +
+        '<div class="outro-mark">~</div>' +
+        '<h2 class="outro-title">' + s.titleHtml + '</h2>' +
+        '<p class="outro-sub">' + s.sub + '</p>' +
+      '</div>' +
+    '</div>';
+  }
+
+  const metaHtml = (s.meta || []).map(m => '<span class="card-meta-item">' + (ICONS[m.icon] || '') + '<span>' + m.text + '</span></span>').join('');
+
+  const chips = [];
+  if (s.tips && s.tips.length) chips.push('<button class="chip tip" data-modal="tips" data-stop="' + i + '"><span class="chip-emoji">💡</span>Tips</button>');
+  if (s.warnings && s.warnings.length) chips.push('<button class="chip warn" data-modal="warnings" data-stop="' + i + '"><span class="chip-emoji">⚠️</span>Warnings</button>');
+  if (s.menu && s.menu.length) chips.push('<button class="chip menu" data-modal="menu" data-stop="' + i + '"><span class="chip-emoji">🍽️</span>Order</button>');
+  if (s.todos && s.todos.length) chips.push('<button class="chip do" data-modal="todos" data-stop="' + i + '"><span class="chip-emoji">🎯</span>Do</button>');
+  if (s.lat) chips.push('<a class="chip maps" href="' + appleMapsUrl(s.mapsName || s.address, s.lat, s.lng) + '" target="_blank" rel="noopener">' + ICONS.pin + 'Maps</a>');
+
+  const photoId = photos[s.step];
+  const imgSrc = photoId ? 'https://images.unsplash.com/' + photoId + '?w=1200&q=80&auto=format&fit=crop' : '';
+
+  return '<div class="slide" data-i="' + i + '">' +
+    '<div class="card">' +
+      '<div class="card-image" style="--fallback-bg: ' + s.bgColor + '">' +
+        '<div class="card-image-fallback">' +
+          '<div class="emoji">' + s.emoji + '</div>' +
+          '<div class="text">' + (s.fallback || '') + '</div>' +
+        '</div>' +
+        (imgSrc ? '<img data-src="' + imgSrc + '" alt="' + (s.fallback || '') + '" />' : '') +
+        '<div class="step-badge">' +
+          '<span class="num">' + s.step + '</span>' +
+          '<span class="time">' + s.time + '</span>' +
+        '</div>' +
+      '</div>' +
+      '<div class="card-body">' +
+        '<h2 class="card-title">' + s.titleHtml + '</h2>' +
+        '<p class="card-sub">' + s.sub + '</p>' +
+        '<div class="card-meta">' + metaHtml + '</div>' +
+        '<div class="actions">' + chips.join('') + '</div>' +
+      '</div>' +
+    '</div>' +
+  '</div>';
+}
+
+track.innerHTML = stops.map(renderSlide).join('');
+
+document.querySelectorAll('.card-image img').forEach(img => {
+  const src = img.getAttribute('data-src');
+  if (!src) return;
+  const test = new Image();
+  test.onload = () => { img.src = src; img.classList.add('loaded'); };
+  test.onerror = () => {};
+  test.src = src;
+});
+
+stops.forEach((_, i) => {
+  const d = document.createElement('div');
+  d.className = 'dot' + (i === 0 ? ' active' : '');
+  dotsEl.appendChild(d);
+  const p = document.createElement('div');
+  p.className = 'progress-bar' + (i === 0 ? ' active' : '');
+  p.innerHTML = '<div class="progress-bar-fill"></div>';
+  progressEl.appendChild(p);
+});
+
+let current = 0;
+function go(i) {
+  if (i < 0 || i >= stops.length) return;
+  current = i;
+  track.style.transform = 'translateX(-' + (i * 100) + '%)';
+  document.querySelectorAll('.slide').forEach((s, idx) => s.classList.toggle('active', idx === i));
+  document.querySelectorAll('.dot').forEach((d, idx) => d.classList.toggle('active', idx === i));
+  document.querySelectorAll('.progress-bar').forEach((p, idx) => {
+    p.classList.remove('active', 'done');
+    if (idx < i) p.classList.add('done');
+    else if (idx === i) p.classList.add('active');
+  });
+  counter.textContent = (i + 1) + ' / ' + stops.length;
+  prevBtn.disabled = i === 0;
+  nextBtn.disabled = i === stops.length - 1;
+}
+
+prevBtn.addEventListener('click', () => go(current - 1));
+nextBtn.addEventListener('click', () => go(current + 1));
+
+document.addEventListener('click', (e) => {
+  const cta = e.target.closest('[data-action="next"]');
+  if (cta) { go(current + 1); return; }
+
+  const chip = e.target.closest('[data-modal]');
+  if (chip) {
+    const kind = chip.dataset.modal;
+    const stopIdx = parseInt(chip.dataset.stop, 10);
+    openModal(stopIdx, kind);
+    return;
+  }
+});
+
+document.addEventListener('keydown', e => {
+  if (modal.classList.contains('show')) {
+    if (e.key === 'Escape') closeModalFn();
+    return;
+  }
+  if (e.key === 'ArrowLeft') go(current - 1);
+  if (e.key === 'ArrowRight') go(current + 1);
+});
+
+let sx = 0, dx = 0, sw = false;
+track.addEventListener('touchstart', e => { sx = e.touches[0].clientX; sw = true; dx = 0; }, { passive: true });
+track.addEventListener('touchmove', e => { if (sw) dx = e.touches[0].clientX - sx; }, { passive: true });
+track.addEventListener('touchend', () => {
+  if (!sw) return;
+  if (Math.abs(dx) > 50) go(current + (dx < 0 ? 1 : -1));
+  sw = false; dx = 0;
+});
+
+function openModal(i, kind) {
+  const s = stops[i];
+  const meta = {
+    tips: { emoji: '💡', cls: 'tip', eyebrow: 'Tips & Tricks', title: 'Insider Notes' },
+    warnings: { emoji: '⚠️', cls: 'warn', eyebrow: 'Heads Up', title: 'Things to Know' },
+    menu: { emoji: '🍽️', cls: 'menu', eyebrow: 'What to Order', title: 'The Menu' },
+    todos: { emoji: '🎯', cls: 'do', eyebrow: 'Things to Do', title: "While You're Here" }
+  }[kind];
+  if (!meta) return;
+
+  modalIcon.textContent = meta.emoji;
+  modalIcon.className = 'modal-icon ' + meta.cls;
+  modalEyebrow.textContent = s.titleHtml.replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim() + ' · ' + meta.eyebrow;
+  modalTitle.textContent = meta.title;
+
+  let html = '<ul>';
+  if (kind === 'menu') {
+    html += s.menu.map(m => '<li class="menu-item"><div class="menu-item-name">' + m.name + '</div><div class="menu-item-desc">' + m.desc + '</div></li>').join('');
+  } else {
+    const items = kind === 'tips' ? s.tips : kind === 'warnings' ? s.warnings : s.todos;
+    html += items.map(t => '<li>' + t + '</li>').join('');
+  }
+  html += '</ul>';
+  modalContent.innerHTML = html;
+
+  modal.classList.add('show');
+  modalBackdrop.classList.add('show');
+}
+
+function closeModalFn() {
+  modal.classList.remove('show');
+  modalBackdrop.classList.remove('show');
+}
+
+closeBtn.addEventListener('click', closeModalFn);
+modalBackdrop.addEventListener('click', closeModalFn);
+
+let mSy = 0, mDy = 0, mSw = false;
+modal.addEventListener('touchstart', e => {
+  if (modal.scrollTop === 0) { mSy = e.touches[0].clientY; mSw = true; }
+}, { passive: true });
+modal.addEventListener('touchmove', e => {
+  if (!mSw) return;
+  mDy = e.touches[0].clientY - mSy;
+  if (mDy > 0) modal.style.transform = 'translateY(' + mDy + 'px)';
+}, { passive: true });
+modal.addEventListener('touchend', () => {
+  if (!mSw) return;
+  if (mDy > 100) closeModalFn();
+  modal.style.transform = '';
+  mDy = 0; mSw = false;
+});
+
+go(0);
+</script>
+
+</body>
+</html>
